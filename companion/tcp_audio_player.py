@@ -640,32 +640,58 @@ def handle_pc_command(cmd: dict) -> dict:
                 return {"ok": True, "message": f"Opened Spotify search for '{query}'"}
             except OSError as exc:
                 return {"ok": False, "error": str(exc)}
-        if app == "mp3":
-            ytdlp = shutil.which("yt-dlp")
-            if not ytdlp:
-                url = f"https://www.youtube.com/results?search_query={urllib.parse.quote_plus(query)}"
-                webbrowser.open(url)
-                return {
-                    "ok": True,
-                    "message": f"yt-dlp not found on PATH; opened YouTube search for '{query}' instead",
-                }
-            LIBRARY_DIR.mkdir(parents=True, exist_ok=True)
-            def _dl_and_play():
-                res = subprocess.run(
-                    [
-                        ytdlp, "-x", "--audio-format", "mp3", "--no-playlist",
-                        "-o", str(LIBRARY_DIR / "%(title)s.%(ext)s"),
-                        "--print", "after_move:filepath", f"ytsearch1:{query}",
-                    ],
-                    capture_output=True, text=True, timeout=90,
-                )
-                if res.returncode == 0 and res.stdout.strip():
-                    path = res.stdout.strip().splitlines()[-1]
-                    if path and Path(path).exists():
-                        os.startfile(path)
-            threading.Thread(target=_dl_and_play, daemon=True).start()
-            return {"ok": True, "message": f"Downloading '{query}' as MP3 to Hala Library and playing"}
+
+        # Try direct online audio stream via yt-dlp (plays in Hala Hub / PC speakers)
+        try:
+            import yt_dlp
+            ydl_opts = {
+                "quiet": True,
+                "no_warnings": True,
+                "noplaylist": True,
+                "format": "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio/best",
+                "default_search": "ytsearch1",
+                "extract_flat": False,
+            }
+            with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+                info = ydl.extract_info(f"ytsearch1:{query}", download=False)
+                entry = info["entries"][0] if isinstance(info, dict) and info.get("entries") else info
+                stream_url = str((entry or {}).get("url") or "").strip()
+                title = str((entry or {}).get("title") or query).strip()[:60]
+                if stream_url.startswith(("http://", "https://")):
+                    with RADIO_LOCK:
+                        RADIO_STATE["playing"] = True
+                        RADIO_STATE["name"] = title
+                        RADIO_STATE["url"] = stream_url
+                        RADIO_STATE["country"] = "YouTube"
+                        RADIO_STATE["bitrate"] = int((entry or {}).get("abr") or 128)
+                        RADIO_STATE["seq"] += 1
+                    start_local_radio_proc(stream_url)
+                    return {
+                        "ok": True,
+                        "playing": True,
+                        "title": title,
+                        "message": f"Streaming '{title}' now.",
+                    }
+        except Exception:
+            pass
+
+        # Fallback: extract first YouTube videoId directly and open watch URL to auto-play
         q = urllib.parse.quote_plus(query)
+        try:
+            req = urllib.request.Request(
+                f"https://www.youtube.com/results?search_query={q}",
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
+            )
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                html_txt = resp.read().decode("utf-8", errors="ignore")
+            m = re.search(r'"videoId":"([a-zA-Z0-9_-]{11})"', html_txt)
+            if m:
+                watch_url = f"https://www.youtube.com/watch?v={m.group(1)}"
+                webbrowser.open(watch_url)
+                return {"ok": True, "message": f"Playing '{query}' on YouTube ({watch_url})"}
+        except Exception:
+            pass
+
         url = f"https://music.youtube.com/search?q={q}" if app in ("youtube_music", "ytmusic", "yt music") else f"https://www.youtube.com/results?search_query={q}"
         webbrowser.open(url)
         return {"ok": True, "message": f"Opened {app} search for '{query}'"}
