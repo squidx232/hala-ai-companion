@@ -2,7 +2,9 @@
 
 ![Hala ESP32-S3 Hero Banner](assets/hala_hero.jpg)
 
-A custom breadboard-built smart assistant powered by an **ESP32-S3-N16R8**, an **INMP441 I2S MEMS microphone**, a **1.3" SH1106 128×64 I2C OLED display**, and an optional **18650 Li-Ion battery + TP4056 + MT3608** portable 5V power stage. Built on top of [`78/xiaozhi-esp32`](https://github.com/78/xiaozhi-esp32) with custom GPIO mappings, speakerless multi-line OLED text-reply mode, 12 Mbps Native USB-CDC audio streaming, Hala Hub web dashboard, and optional local Python bridge to a Kaggle-hosted LLM.
+A custom breadboard-built smart assistant powered by an **ESP32-S3-N16R8**, an **INMP441 I2S MEMS microphone**, a **1.3" SH1106 128×64 I2C OLED display**, and an optional **18650 Li-Ion battery + TP4056 + MT3608** portable 5V power stage. Built on top of [`78/xiaozhi-esp32`](https://github.com/78/xiaozhi-esp32) with custom GPIO mappings, speakerless multi-line OLED text-reply mode, 12 Mbps Native USB-CDC audio streaming, Hala Hub web dashboard, live World Wide Web & social search, and optional local Python bridge to a Kaggle-hosted LLM.
+
+![Hala Voice, Audio & Web Architecture](assets/hala_voice_flow.gif)
 
 ---
 
@@ -143,20 +145,26 @@ In `main/boards/bread-compact-wifi/config.h`:
 ```
 
 ### Flashing Prebuilt Firmware
-Flash `releases/bread-compact-wifi_hala-watchdog_20261204-125310.bin` at offset **`0x0`**:
+Flash `releases/bread-compact-wifi_hala-watchdog-ui_20261205-215923.bin` at offset **`0x0`**:
 
 ```powershell
-python -m esptool --chip esp32s3 -p COM6 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x0 releases/bread-compact-wifi_hala-watchdog_20261204-125310.bin
+python -m esptool --chip esp32s3 -p COM6 -b 460800 --before default-reset --after hard-reset write-flash --flash-mode dio --flash-size 16MB --flash-freq 80m 0x0 releases/bread-compact-wifi_hala-watchdog-ui_20261205-215923.bin
 ```
+
+![SH1106 OLED Live State Demo](assets/hala_oled_demo.gif)
 
 ---
 
 ## 7. Hala Companion (`HalaCompanion.exe` & Hala Hub)
 
+![Hala Hub Desktop & Mobile Preview](assets/hala_hub_preview.gif)
+
 Run **`companion/HalaCompanion.exe`** on any Windows 10/11 PC (**no Python or pip required!**) or `python companion/tcp_audio_player.py`:
 
 - **12 Mbps Native USB-CDC Audio** (`COMx` on the ESP32 `USB` port) + automatic Wi-Fi TCP `8001` fallback
-- **Hala Hub (`http://localhost:8080/`):** Open from any phone/tablet/PC on your LAN
+- **Hala Hub (`http://localhost:8080/`):** Responsive obsidian/glass UI for desktop & mobile phone on your LAN
+  - **Direct Song & Music Streaming:** Ask Jarvis to play *any* song — streams directly to the ESP32 via `yt-dlp` (with YouTube Music fallback)
+  - **Live Web & Social Search:** Real-time DuckDuckGo web results/snippets + quick launchers for **Instagram, Facebook, TikTok, X, Reddit, LinkedIn, YouTube, GitHub**
   - **Voice FX & Sleep Mode:** Rain, Ocean, Night, Fireplace, Deep Hum, Forest + custom uploads, `Sleep Vol`, `Tone Hz`, `Voice FX`, `FX Mix %`, `Voice Pace`
   - **Prayer Times & Azan Reminder:** Live Aladhan prayer schedule + automatic Azan chime
   - **Azkar Mode:** Morning, Evening, and Sleep Azkar by voice
