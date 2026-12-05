@@ -595,17 +595,42 @@ def handle_pc_command(cmd: dict) -> dict:
         return {"ok": True, "message": f"Opened {url}"}
 
     if action == "web_search":
+        import concurrent.futures
+        import html as _html
+
         query = str(cmd.get("query", "")).strip()
         engine = str(cmd.get("engine", "google")).strip().lower()
         if not query:
             return {"ok": False, "error": "Missing query"}
-        q = urllib.parse.quote_plus(query)
-        q_raw = urllib.parse.quote(query.lstrip("@"))
+
+        # Auto-detect social platform if LLM passed engine='google' with 'instagram ...', 'facebook ...', etc.
+        q_low = query.lower()
+        social_prefixes = {
+            "instagram": ("instagram", "ig"),
+            "facebook": ("facebook", "fb"),
+            "tiktok": ("tiktok",),
+            "x": ("twitter", "x.com"),
+            "reddit": ("reddit",),
+            "linkedin": ("linkedin",),
+        }
+        cleaned_query = query
+        if engine in ("google", "bing", ""):
+            for plat, aliases in social_prefixes.items():
+                for al in aliases:
+                    if q_low.startswith(al + " ") or q_low.endswith(" " + al) or f"on {al}" in q_low:
+                        engine = plat
+                        cleaned_query = re.sub(rf"\b(on\s+)?{re.escape(al)}\b", "", query, flags=re.I).strip() or query
+                        break
+                if engine == plat:
+                    break
+
+        q = urllib.parse.quote_plus(cleaned_query)
+        q_raw = urllib.parse.quote(cleaned_query.lstrip("@"))
 
         # Social & platform direct launchers (open in user's logged-in browser)
         social_urls = {
-            "instagram": f"https://www.instagram.com/{q_raw}/" if (" " not in query and query.startswith("@")) else f"https://www.instagram.com/explore/search/keyword/?q={q}",
-            "ig": f"https://www.instagram.com/{q_raw}/" if (" " not in query and query.startswith("@")) else f"https://www.instagram.com/explore/search/keyword/?q={q}",
+            "instagram": f"https://www.instagram.com/{q_raw}/" if (" " not in cleaned_query and cleaned_query.startswith("@")) else f"https://www.instagram.com/explore/search/keyword/?q={q}",
+            "ig": f"https://www.instagram.com/{q_raw}/" if (" " not in cleaned_query and cleaned_query.startswith("@")) else f"https://www.instagram.com/explore/search/keyword/?q={q}",
             "facebook": f"https://www.facebook.com/search/top/?q={q}",
             "fb": f"https://www.facebook.com/search/top/?q={q}",
             "tiktok": f"https://www.tiktok.com/search?q={q}",
@@ -619,23 +644,20 @@ def handle_pc_command(cmd: dict) -> dict:
         if engine in social_urls:
             url = social_urls[engine]
             webbrowser.open(url)
-            return {"ok": True, "url": url, "message": f"Opened {engine} for '{query}'"}
+            return {"ok": True, "url": url, "message": f"Opened {engine} for '{cleaned_query}'"}
 
-        # Live web search results returned to Hala (DuckDuckGo HTML + Instant Answer)
-        results = []
-        abstract = ""
-        try:
-            ia_req = urllib.request.Request(
+        # Parallel live web search (<1.7s deadline so ESP32 2s socket timeout never fires)
+        def _fetch_ddg_ia():
+            req = urllib.request.Request(
                 f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1&skip_disambig=1",
                 headers={"User-Agent": "Hala-Companion/1.0"},
             )
-            with urllib.request.urlopen(ia_req, timeout=6) as resp:
+            with urllib.request.urlopen(req, timeout=1.65) as resp:
                 ia = json.loads(resp.read().decode("utf-8", errors="ignore"))
-            abstract = str(ia.get("AbstractText") or "").strip()
-        except Exception:
-            pass
-        try:
-            ddg_req = urllib.request.Request(
+            return str(ia.get("AbstractText") or ia.get("Answer") or "").strip()[:260]
+
+        def _fetch_ddg_lite():
+            req = urllib.request.Request(
                 "https://lite.duckduckgo.com/lite/",
                 data=f"q={q}".encode("utf-8"),
                 headers={
@@ -643,7 +665,7 @@ def handle_pc_command(cmd: dict) -> dict:
                     "Content-Type": "application/x-www-form-urlencoded",
                 },
             )
-            with urllib.request.urlopen(ddg_req, timeout=8) as resp:
+            with urllib.request.urlopen(req, timeout=1.65) as resp:
                 html_txt = resp.read().decode("utf-8", errors="ignore")
             links = re.findall(
                 r'<a[^>]+href=["\']([^"\']+)["\'][^>]*class=["\']result-link["\'][^>]*>(.*?)</a>',
@@ -661,26 +683,63 @@ def handle_pc_command(cmd: dict) -> dict:
                 html_txt,
                 flags=re.S,
             )
-            for idx, (href, title_raw) in enumerate(links[:5]):
-                title = re.sub(r"<[^>]+>", "", html.unescape(title_raw)).strip()
-                snippet = re.sub(r"<[^>]+>", "", html.unescape(snips[idx])).strip() if idx < len(snips) else ""
+            out = []
+            for idx, (href, title_raw) in enumerate(links[:3]):
+                title = re.sub(r"<[^>]+>", "", _html.unescape(title_raw)).strip()[:85]
+                snippet = re.sub(r"<[^>]+>", "", _html.unescape(snips[idx])).strip()[:130] if idx < len(snips) else ""
                 if "uddg=" in href:
                     qs_h = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
                     href = qs_h.get("uddg", [href])[0]
                 if title:
-                    results.append({"title": title, "url": href, "snippet": snippet})
-        except Exception:
-            pass
+                    out.append({"title": title, "url": href[:120], "snippet": snippet})
+            return out
+
+        def _fetch_wiki():
+            req = urllib.request.Request(
+                f"https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch={q}&format=json&srlimit=2",
+                headers={"User-Agent": "Hala-Companion/1.0"},
+            )
+            with urllib.request.urlopen(req, timeout=1.65) as resp:
+                wj = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            hits = (wj.get("query") or {}).get("search") or []
+            if not hits:
+                return ""
+            top = hits[0]
+            snip = re.sub(r"<[^>]+>", "", _html.unescape(str(top.get("snippet") or ""))).strip()
+            return f"{top.get('title', '')}: {snip}"[:260]
+
+        abstract = ""
+        results = []
+        pool = concurrent.futures.ThreadPoolExecutor(max_workers=3)
+        f_ia = pool.submit(_fetch_ddg_ia)
+        f_lite = pool.submit(_fetch_ddg_lite)
+        f_wiki = pool.submit(_fetch_wiki)
+        done, _ = concurrent.futures.wait([f_ia, f_lite, f_wiki], timeout=1.7)
+        pool.shutdown(wait=False, cancel_futures=True)
+        if f_ia in done:
+            try:
+                abstract = f_ia.result() or ""
+            except Exception:
+                pass
+        if not abstract and f_wiki in done:
+            try:
+                abstract = f_wiki.result() or ""
+            except Exception:
+                pass
+        if f_lite in done:
+            try:
+                results = f_lite.result() or []
+            except Exception:
+                pass
 
         if engine in ("bing", "google_open", "browser"):
             url = f"https://www.bing.com/search?q={q}" if engine == "bing" else f"https://www.google.com/search?q={q}"
             webbrowser.open(url)
         return {
             "ok": True,
-            "query": query,
+            "query": cleaned_query,
             "summary": abstract,
             "results": results,
-            "instruction": "Summarize the web search results clearly for the user. You can also call read_webpage on any result url for full details.",
         }
 
     if action == "open_app":
