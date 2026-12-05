@@ -1224,103 +1224,241 @@ HTML_PAGE = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hala • @whereishassan</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#090d16">
+<title>Hala Hub • @whereishassan</title>
 <style>
-  * { box-sizing: border-box; }
+  :root {
+    --bg: #070b14;
+    --surface: rgba(15, 23, 42, 0.78);
+    --surface-2: rgba(30, 41, 59, 0.65);
+    --border: rgba(148, 163, 184, 0.14);
+    --border-accent: rgba(56, 189, 248, 0.35);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --cyan: #38bdf8;
+    --violet: #8b5cf6;
+    --pink: #ec4899;
+    --green: #34d399;
+    --radius: 20px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { scroll-behavior: smooth; }
   body {
-    font-family: system-ui, -apple-system, sans-serif;
-    background: radial-gradient(circle at 20% 20%, #312e81 0%, #0f172a 55%, #020617 100%);
-    color: #f8fafc; margin: 0; padding: 1.25rem; min-height: 100vh;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background:
+      radial-gradient(900px 500px at 10% -10%, rgba(56, 189, 248, 0.14), transparent 60%),
+      radial-gradient(800px 500px at 90% 0%, rgba(139, 92, 246, 0.16), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0 1rem 5.5rem;
+    min-height: 100dvh;
+    line-height: 1.45;
   }
-  .wrap { max-width: 980px; margin: 0 auto; display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); }
+  .topbar {
+    position: sticky; top: 0; z-index: 30;
+    margin: 0 -1rem 1.15rem; padding: .75rem 1.25rem;
+    background: rgba(7, 11, 20, 0.82); backdrop-filter: blur(18px);
+    border-bottom: 1px solid var(--border);
+  }
+  .topbar-inner {
+    max-width: 1120px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: .65rem; }
+  .orb {
+    width: 34px; height: 34px; border-radius: 11px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet), var(--pink));
+    display: grid; place-items: center; font-weight: 800; font-size: .95rem; color: #020617;
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+  }
+  .brand-title { font-weight: 800; font-size: 1.05rem; letter-spacing: -.01em; }
+  .brand-sub { font-size: .74rem; color: var(--muted); }
+  .top-pills { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: .4rem;
+    padding: .34rem .72rem; border-radius: 999px; font-size: .75rem; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border); color: #e2e8f0;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .wrap {
+    max-width: 1120px; margin: 0 auto;
+    display: grid; gap: 1.1rem; grid-template-columns: repeat(12, 1fr);
+  }
   .card {
-    background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(16px);
-    border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 20px; padding: 1.35rem;
-    box-shadow: 0 20px 50px rgba(0,0,0,.5);
+    grid-column: span 6;
+    background: var(--surface); backdrop-filter: blur(20px);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 1.35rem;
+    box-shadow: 0 18px 45px rgba(0, 0, 0, .42);
+    transition: border-color .2s ease;
   }
-  .badge { display: inline-block; padding: .22rem .75rem; border-radius: 999px; font-size: .75rem; font-weight: 700;
-           background: linear-gradient(90deg, #38bdf8, #a855f7, #f472b6); color: #020617; margin-bottom: .5rem; }
-  h1, h2 { margin: 0 0 .35rem; background: linear-gradient(90deg, #e0f2fe, #c084fc, #f9a8d4);
-           -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .card:hover { border-color: rgba(148, 163, 184, 0.26); }
+  .card.wide { grid-column: span 12; }
+  .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: .85rem; }
+  .badge {
+    display: inline-flex; align-items: center; gap: .35rem;
+    padding: .24rem .7rem; border-radius: 999px; font-size: .72rem; font-weight: 700;
+    background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.35); color: #bae6fd;
+  }
+  h1, h2 { margin: 0; font-weight: 800; letter-spacing: -.02em; color: #f8fafc; }
+  h1 { font-size: 1.45rem; }
   h2 { font-size: 1.12rem; }
-  .sub { color: #94a3b8; font-size: .84rem; margin: 0 0 .9rem; }
-  .face-wrap { display: flex; justify-content: center; margin-bottom: .75rem; }
-  svg.face { width: 104px; height: 74px; filter: drop-shadow(0 0 12px rgba(56,189,248,.35)); }
-  .bars { display: flex; align-items: flex-end; justify-content: center; gap: 4px; height: 30px; margin-bottom: .9rem; }
-  .bar { width: 5px; height: 6px; border-radius: 4px; background: linear-gradient(180deg, #f472b6, #38bdf8); transition: height .06s linear; }
+  .sub { color: var(--muted); font-size: .83rem; margin: .2rem 0 0; }
+  .oled-bezel {
+    background: #020617; border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 16px; padding: .9rem 1rem .65rem; margin: .65rem 0 .9rem;
+    box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.08);
+  }
+  .face-wrap { display: flex; justify-content: center; margin-bottom: .45rem; }
+  svg.face { width: 108px; height: 72px; filter: drop-shadow(0 0 14px rgba(56, 189, 248, .4)); }
+  .bars { display: flex; align-items: flex-end; justify-content: center; gap: 5px; height: 28px; }
+  .bar { width: 5px; height: 5px; border-radius: 4px; background: linear-gradient(180deg, var(--pink), var(--cyan)); transition: height .06s linear; }
   button {
-    padding: .6rem .95rem; font-size: .88rem; font-weight: 700; border: 1px solid transparent; border-radius: 10px;
-    cursor: pointer; color: #fff; background: linear-gradient(90deg, #2563eb, #9333ea);
-    transition: transform .08s ease, box-shadow .15s ease, border-color .15s ease;
+    min-height: 40px; padding: .55rem 1rem; font-size: .86rem; font-weight: 700;
+    border: 1px solid transparent; border-radius: 12px; cursor: pointer; color: #fff;
+    background: linear-gradient(135deg, #2563eb, #7c3aed);
+    transition: transform .08s ease, box-shadow .18s ease, opacity .15s ease;
   }
-  button:active { transform: scale(0.95); }
-  button.full { width: 100%; padding: .85rem; font-size: 1rem; }
-  button.active, button.danger { background: linear-gradient(90deg, #ef4444, #ec4899); }
-  button.sec { background: #1e293b; border-color: #334155; font-size: .8rem; padding: .42rem .7rem; }
+  button:hover { box-shadow: 0 6px 20px rgba(59, 130, 246, .35); }
+  button:active { transform: scale(0.97); }
+  button.full { width: 100%; min-height: 46px; font-size: .96rem; }
+  button.active, button.danger { background: linear-gradient(135deg, #ef4444, #db2777); }
+  button.sec {
+    min-height: 36px; background: var(--surface-2); border-color: var(--border);
+    color: #e2e8f0; font-size: .8rem; padding: .4rem .78rem; font-weight: 600;
+  }
+  button.sec:hover { border-color: rgba(148, 163, 184, 0.35); box-shadow: none; }
   button.sec.selected {
-    background: linear-gradient(90deg, #0284c7, #7c3aed);
-    border-color: #38bdf8; box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    background: linear-gradient(135deg, rgba(14, 165, 233, .28), rgba(139, 92, 246, .32));
+    border-color: var(--cyan); color: #fff; box-shadow: 0 0 14px rgba(56, 189, 248, .25);
   }
-  .row { display: flex; gap: .5rem; align-items: center; margin-top: .65rem; flex-wrap: wrap; }
+  .row { display: flex; gap: .55rem; align-items: center; margin-top: .65rem; flex-wrap: wrap; }
+  .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .45rem; margin-top: .5rem; }
   input[type=text], input[type=number], select {
-    flex: 1; min-width: 110px; padding: .52rem .7rem; border-radius: 9px; border: 1px solid #334155;
-    background: #0f172a; color: #f8fafc; font-size: .85rem;
+    flex: 1; min-width: 120px; min-height: 40px; padding: .5rem .78rem;
+    border-radius: 11px; border: 1px solid var(--border);
+    background: rgba(2, 6, 23, 0.72); color: var(--text); font-size: 15px;
+    outline: none; transition: border-color .15s;
   }
-  input[type=range] { flex: 1; accent-color: #38bdf8; }
+  input:focus, select:focus { border-color: var(--cyan); }
+  input[type=range] { flex: 1; accent-color: var(--cyan); cursor: pointer; height: 6px; }
+  .val-lbl { min-width: 54px; text-align: right; font-variant-numeric: tabular-nums; font-size: .78rem; color: #e2e8f0; font-weight: 600; }
   .upload-btn {
-    display: inline-flex; align-items: center; gap: 6px; padding: .52rem .85rem; border-radius: 10px;
-    background: #1e293b; border: 1px dashed #38bdf8; color: #e0f2fe; font-size: .82rem; font-weight: 600;
-    cursor: pointer; transition: background .15s, transform .08s;
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: .48rem .9rem;
+    border-radius: 11px; background: var(--surface-2); border: 1px dashed var(--border-accent);
+    color: #bae6fd; font-size: .82rem; font-weight: 600; cursor: pointer; transition: background .15s;
   }
-  .upload-btn:hover { background: rgba(56, 189, 248, 0.12); }
-  .upload-btn:active { transform: scale(0.96); }
+  .upload-btn:hover { background: rgba(56, 189, 248, 0.14); }
   .upload-btn input { display: none; }
-  .tabs { display: flex; gap: 6px; margin-top: .65rem; flex-wrap: wrap; }
-  .tune-box { margin-top: .65rem; padding: .65rem .8rem; background: rgba(2, 6, 23, 0.6); border: 1px solid #1e293b; border-radius: 12px; }
-  .tune-box .row { margin-top: .35rem; font-size: .8rem; color: #cbd5e1; }
-  .list { margin-top: .75rem; max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; gap: .4rem; }
-  .item { display: flex; align-items: center; justify-content: space-between; gap: .5rem;
-          background: #1e293b; padding: .52rem .75rem; border-radius: 10px; font-size: .83rem; }
+  .tabs { display: flex; gap: .4rem; margin-top: .7rem; flex-wrap: wrap; }
+  .tune-box {
+    margin-top: .75rem; padding: .75rem .9rem;
+    background: rgba(2, 6, 23, 0.55); border: 1px solid var(--border); border-radius: 14px;
+    display: grid; gap: .45rem;
+  }
+  .tune-box .row { margin-top: 0; font-size: .8rem; color: #cbd5e1; }
+  .tune-box .row > span:first-child { min-width: 72px; color: var(--muted); font-weight: 600; }
+  .prayer-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: .6rem; flex-wrap: wrap;
+    padding: .65rem .85rem; margin: .65rem 0; border-radius: 13px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(56, 189, 248, 0.1));
+    border: 1px solid rgba(52, 211, 153, 0.28);
+  }
+  .list { margin-top: .75rem; max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: .45rem; }
+  .item {
+    display: flex; align-items: center; justify-content: space-between; gap: .6rem;
+    background: var(--surface-2); border: 1px solid var(--border);
+    padding: .58rem .8rem; border-radius: 12px; font-size: .84rem;
+  }
   .item .meta { display: flex; align-items: center; gap: 8px; overflow: hidden; }
-  .pill { font-size: .7rem; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: #0f172a; color: #38bdf8; flex-shrink: 0; }
-  .pill.audio { color: #f472b6; }
-  .item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .preview { margin-top: .75rem; background: #020617; border: 1px solid #1e293b; border-radius: 10px;
-             padding: .75rem; font-size: .82rem; color: #cbd5e1; max-height: 150px; overflow-y: auto; white-space: pre-wrap; }
-  #status, #sleepStatus { margin-top: .65rem; font-size: .83rem; color: #34d399; min-height: 1.1em; }
+  .item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .item-actions { display: flex; gap: .35rem; flex-shrink: 0; }
+  .pill { font-size: .68rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(56, 189, 248, .15); color: var(--cyan); flex-shrink: 0; }
+  .pill.audio { background: rgba(236, 72, 153, .15); color: #f472b6; }
+  .preview {
+    margin-top: .75rem; background: #020617; border: 1px solid var(--border); border-radius: 12px;
+    padding: .85rem; font-size: .83rem; color: #cbd5e1; max-height: 170px; overflow-y: auto; white-space: pre-wrap;
+  }
+  .status, #status, #sleepStatus { font-size: .83rem; color: var(--green); font-weight: 600; min-height: 1.1em; }
+  #status, #sleepStatus { margin-top: .65rem; }
+  .mob-nav { display: none; }
   #toast {
-    position: fixed; bottom: 20px; right: 20px; background: linear-gradient(90deg, #0284c7, #7c3aed);
-    color: #fff; padding: .6rem 1rem; border-radius: 10px; font-size: .85rem; font-weight: 600;
-    box-shadow: 0 10px 25px rgba(0,0,0,.45); opacity: 0; pointer-events: none; transition: opacity .2s;
+    position: fixed; bottom: 76px; right: 16px; z-index: 50;
+    background: linear-gradient(135deg, #0284c7, #7c3aed);
+    color: #fff; padding: .65rem 1rem; border-radius: 12px; font-size: .84rem; font-weight: 600;
+    box-shadow: 0 12px 30px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .2s;
   }
   #toast.show { opacity: 1; }
+  @media (max-width: 820px) {
+    .card, .card.wide { grid-column: span 12; padding: 1.1rem; border-radius: 18px; }
+    .topbar { padding: .65rem 1rem; }
+    .mob-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem;
+      padding: .5rem .75rem calc(.5rem + env(safe-area-inset-bottom));
+      background: rgba(7, 11, 20, 0.92); backdrop-filter: blur(18px);
+      border-top: 1px solid var(--border);
+    }
+    .mob-nav a {
+      text-align: center; text-decoration: none; color: var(--muted);
+      font-size: .74rem; font-weight: 700; padding: .45rem .25rem; border-radius: 10px;
+      background: rgba(30, 41, 59, 0.45);
+    }
+    .mob-nav a:active { color: #fff; background: rgba(56, 189, 248, 0.2); }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="card" style="text-align:center">
-    <div class="badge">Hala &bull; @whereishassan</div>
-    <h1>Hala Live Voice</h1>
-    <p class="sub">dev by @whereishassan &bull; 24 kHz Stream</p>
-    <div class="face-wrap">
-      <svg class="face" viewBox="0 0 120 80">
-        <rect x="16" y="14" width="34" height="42" rx="11" fill="#38bdf8" id="eyeL"/>
-        <rect x="70" y="14" width="34" height="42" rx="11" fill="#38bdf8" id="eyeR"/>
-        <circle cx="26" cy="24" r="4" fill="#0f172a" id="pupL"/>
-        <circle cx="80" cy="24" r="4" fill="#0f172a" id="pupR"/>
-      </svg>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <div class="orb">H</div>
+      <div>
+        <div class="brand-title">Hala Hub</div>
+        <div class="brand-sub">dev by @whereishassan &bull; 24 kHz Voice &amp; Studio</div>
+      </div>
     </div>
-    <div class="bars" id="bars"></div>
-    <button id="btn" class="full">Start Listening</button>
-    <div class="row"><span>Vol</span><input id="vol" type="range" min="0" max="2" step="0.05" value="1"></div>
-    <div id="status">Idle</div>
+    <div class="top-pills">
+      <span class="chip"><span class="dot"></span>24 kHz Live</span>
+      <span class="chip">USB + Wi-Fi</span>
+    </div>
   </div>
+</header>
 
-  <div class="card">
-    <h2>Sleeping Mode &amp; Sound Studio</h2>
-    <p class="sub">Pick a sound, tweak its tone live, or upload your own tracks</p>
-    <div class="row" id="sleepBtns">
+<div class="wrap">
+  <section class="card" id="sec-voice" style="text-align:center">
+    <div class="card-head" style="text-align:left">
+      <div>
+        <h1>Hala Live Voice</h1>
+        <p class="sub">Real-time 24 kHz speech stream &amp; visualizer</p>
+      </div>
+      <span class="badge">@whereishassan</span>
+    </div>
+    <div class="oled-bezel">
+      <div class="face-wrap">
+        <svg class="face" viewBox="0 0 120 80">
+          <rect x="16" y="14" width="34" height="42" rx="11" fill="#38bdf8" id="eyeL"/>
+          <rect x="70" y="14" width="34" height="42" rx="11" fill="#38bdf8" id="eyeR"/>
+          <circle cx="26" cy="24" r="4" fill="#0f172a" id="pupL"/>
+          <circle cx="80" cy="24" r="4" fill="#0f172a" id="pupR"/>
+        </svg>
+      </div>
+      <div class="bars" id="bars"></div>
+    </div>
+    <button id="btn" class="full">Start Listening</button>
+    <div class="row"><span>Volume</span><input id="vol" type="range" min="0" max="2" step="0.05" value="1"></div>
+    <div id="status">Idle</div>
+  </section>
+
+  <section class="card" id="sec-sleep">
+    <div class="card-head">
+      <div>
+        <h2>Sleep &amp; Voice FX Studio</h2>
+        <p class="sub">Ambient soundscapes, live voice tone, mix % &amp; pace</p>
+      </div>
+    </div>
+    <div class="preset-grid" id="sleepBtns">
       <button class="sec" data-mode="1" onclick="setSleep('1')">1: Rain</button>
       <button class="sec" data-mode="2" onclick="setSleep('2')">2: Ocean</button>
       <button class="sec" data-mode="3" onclick="setSleep('3')">3: Night</button>
@@ -1331,11 +1469,12 @@ HTML_PAGE = """<!doctype html>
     </div>
     <div class="row" id="customSleepList"></div>
     <div class="tune-box">
-      <div class="row"><span>Sleep Vol</span><input id="sleepVol" type="range" min="0" max="1" step="0.02" value="0.35"><span id="sleepVolLbl">35%</span></div>
-      <div class="row"><span>Tone Hz</span><input id="tuneFreq" type="range" min="180" max="3500" step="20" value="1100" oninput="onTuneChange()"><span id="tuneFreqLbl">1100 Hz</span></div>
-      <div class="row"><span>Timer</span><input id="sleepMin" type="number" min="0" max="480" value="30" style="max-width:75px"><span>min</span>
-        <span style="margin-left:auto">Voice FX:</span>
-        <select id="voiceFx" onchange="updateVoiceFx()" style="max-width:165px">
+      <div class="row"><span>Sleep Vol</span><input id="sleepVol" type="range" min="0" max="1" step="0.02" value="0.35"><span id="sleepVolLbl" class="val-lbl">35%</span></div>
+      <div class="row"><span>Tone Hz</span><input id="tuneFreq" type="range" min="180" max="3500" step="20" value="1100" oninput="onTuneChange()"><span id="tuneFreqLbl" class="val-lbl">1100 Hz</span></div>
+      <div class="row"><span>Voice Pace</span><input id="voicePace" type="range" min="0.75" max="1.15" step="0.01" value="0.92" oninput="onPaceChange()"><span id="voicePaceLbl" class="val-lbl">0.92x</span></div>
+      <div class="row"><span>FX Mix</span><input id="voiceMix" type="range" min="0" max="1" step="0.02" value="0.85" oninput="onMixChange()"><span id="voiceMixLbl" class="val-lbl">85%</span></div>
+      <div class="row"><span>Timer</span><input id="sleepMin" type="number" min="0" max="480" value="30" style="max-width:74px"><span>min</span>
+        <select id="voiceFx" onchange="updateVoiceFx()" style="max-width:175px;margin-left:auto">
           <option value="radio" selected>Cozy Radio (0.92x)</option>
           <option value="telephone">Telephone (0.92x)</option>
           <option value="dreamy">Dreamy Echo (0.90x)</option>
@@ -1344,42 +1483,55 @@ HTML_PAGE = """<!doctype html>
           <option value="normal">Normal (1.0x)</option>
         </select>
       </div>
-      <div class="row"><span>Voice Pace</span><input id="voicePace" type="range" min="0.75" max="1.15" step="0.01" value="0.92" oninput="onPaceChange()"><span id="voicePaceLbl">0.92x</span></div>
-      <div class="row"><span>FX Mix</span><input id="voiceMix" type="range" min="0" max="1" step="0.02" value="0.85" oninput="onMixChange()"><span id="voiceMixLbl">85%</span></div>
     </div>
     <div class="row">
-      <input type="text" id="sleepCustomName" placeholder="Custom sound name (optional)" style="max-width:210px">
-      <label class="upload-btn">+ Add Sleep Sound<input type="file" id="sleepFile" accept="audio/*" onchange="uploadSleep(this)"></label>
+      <input type="text" id="sleepCustomName" placeholder="Custom sound name (optional)">
+      <label class="upload-btn">+ Add Sound<input type="file" id="sleepFile" accept="audio/*" onchange="uploadSleep(this)"></label>
     </div>
     <audio id="customAudio" loop style="display:none"></audio>
     <div id="sleepStatus">Sleep Mode: Off</div>
-  </div>
+  </section>
 
-  <div class="card" style="grid-column: 1 / -1;">
-    <h2>Online Radio &amp; Prayer / Azkar</h2>
-    <p class="sub">Search any online radio station and stream it live (press <b>BOOT</b> on ESP32 or Stop below to stop)</p>
+  <section class="card wide" id="sec-radio">
+    <div class="card-head">
+      <div>
+        <h2>Online Radio &amp; Prayer / Azkar</h2>
+        <p class="sub">Search any live radio station (press <b>BOOT</b> on ESP32 to stop) &amp; prayer schedule</p>
+      </div>
+    </div>
+    <div class="prayer-banner">
+      <div class="status" id="prayerStatus">Next Prayer: loading...</div>
+      <button class="sec" id="azanBtn" onclick="toggleAzanReminder()">Azan Reminder: ON</button>
+    </div>
     <div class="row">
       <input type="text" id="radioQuery" placeholder="Search radio (e.g. Quran, Cairo, Lofi, Jazz, BBC)" onkeydown="if(event.key==='Enter')searchRadio()">
       <button onclick="searchRadio()">Search</button>
-      <button class="sec danger" onclick="stopRadio()">Stop Radio</button>
+      <button class="sec danger" onclick="stopRadio()">Stop</button>
     </div>
-    <div class="status" id="radioStatus">Radio: Off</div>
-    <div class="row" style="margin-top:.35rem">
-      <div class="status" id="prayerStatus" style="flex:1">Next Prayer: loading...</div>
-      <button class="sec" id="azanBtn" onclick="toggleAzanReminder()">Azan Reminder: ON</button>
+    <div class="tabs">
+      <button class="sec" onclick="document.getElementById('radioQuery').value='Quran';searchRadio()">Quran</button>
+      <button class="sec" onclick="document.getElementById('radioQuery').value='Cairo';searchRadio()">Cairo</button>
+      <button class="sec" onclick="document.getElementById('radioQuery').value='Lofi';searchRadio()">Lofi</button>
+      <button class="sec" onclick="document.getElementById('radioQuery').value='Jazz';searchRadio()">Jazz</button>
     </div>
-    <audio id="radioAudio" controls style="width:100%;margin:.45rem 0;display:none"></audio>
-    <div class="list" id="radioList" style="max-height:150px"></div>
-  </div>
-  <div class="card" style="grid-column: 1 / -1;">
-    <h2>Hala Library</h2>
-    <p class="sub">Organized books, saved webpages, and music for Hala to read &amp; play by speech</p>
+    <div class="status" id="radioStatus" style="margin-top:.55rem">Radio: Off</div>
+    <audio id="radioAudio" controls style="width:100%;margin:.5rem 0;display:none"></audio>
+    <div class="list" id="radioList" style="max-height:170px"></div>
+  </section>
+
+  <section class="card wide" id="sec-library">
+    <div class="card-head">
+      <div>
+        <h2>Hala Library</h2>
+        <p class="sub">Books, PDFs, saved webpages &amp; music for Hala to read or play by voice</p>
+      </div>
+    </div>
     <div class="row">
-      <input type="text" id="libCustomName" placeholder="Custom book/song name (optional)" style="max-width:230px">
+      <input type="text" id="libCustomName" placeholder="Custom book/song name (optional)" style="max-width:250px">
       <label class="upload-btn">+ Upload Book / Audio<input type="file" id="libFile" accept=".txt,.md,.pdf,.html,.mp3,.wav,.ogg,.m4a" onchange="uploadLib(this)"></label>
     </div>
     <div class="row">
-      <input type="text" id="urlInput" placeholder="https://example.com/article (extract & save webpage)">
+      <input type="text" id="urlInput" placeholder="https://example.com/article (extract &amp; save webpage)">
       <button onclick="addUrl()">Save Webpage</button>
     </div>
     <div class="tabs">
@@ -1390,8 +1542,14 @@ HTML_PAGE = """<!doctype html>
     <div class="list" id="libList"></div>
     <div class="preview" id="preview" style="display:none"></div>
     <audio id="libAudio" controls style="width:100%;margin-top:.6rem;display:none"></audio>
-  </div>
+  </section>
 </div>
+<nav class="mob-nav">
+  <a href="#sec-voice">Voice</a>
+  <a href="#sec-sleep">Sleep FX</a>
+  <a href="#sec-radio">Radio</a>
+  <a href="#sec-library">Library</a>
+</nav>
 <div id="toast"></div>
 
 <script>
