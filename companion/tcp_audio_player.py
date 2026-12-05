@@ -821,7 +821,18 @@ def handle_pc_command(cmd: dict) -> dict:
                 return
 
             # Try direct online audio stream via yt-dlp (plays in Hala Hub / PC speakers)
-            try:
+            class _QuietYdlLogger:
+                def debug(self, msg): pass
+                def warning(self, msg): pass
+                def error(self, msg): pass
+
+            cookie_candidates = [
+                Path(sys.executable).resolve().parent / "cookies.txt",
+                Path(__file__).resolve().parent / "cookies.txt",
+            ]
+            cookie_file = next((str(p) for p in cookie_candidates if p.is_file()), None)
+
+            def _try_ytdlp(extra_opts: dict) -> bool:
                 import yt_dlp
                 ydl_opts = {
                     "quiet": True,
@@ -831,6 +842,8 @@ def handle_pc_command(cmd: dict) -> dict:
                     "default_search": "ytsearch1",
                     "extract_flat": False,
                     "socket_timeout": 5,
+                    "logger": _QuietYdlLogger(),
+                    **extra_opts,
                 }
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                     info = ydl.extract_info(f"ytsearch1:{query}", download=False)
@@ -848,9 +861,20 @@ def handle_pc_command(cmd: dict) -> dict:
                             RADIO_STATE["bitrate"] = abr
                             RADIO_STATE["seq"] += 1
                         start_local_radio_proc(stream_url)
+                        return True
+                return False
+
+            attempts = []
+            if cookie_file:
+                attempts.append({"cookiefile": cookie_file})
+            attempts.append({})
+            attempts.append({"cookiesfrombrowser": ("firefox",)})
+            for extra in attempts:
+                try:
+                    if _try_ytdlp(extra):
                         return
-            except Exception:
-                pass
+                except Exception:
+                    continue
 
             # Fallback: extract first YouTube videoId directly and open watch URL to auto-play
             q = urllib.parse.quote_plus(query)
@@ -2660,6 +2684,27 @@ def main() -> None:
     usb_active = threading.Event()
     usb_epoch = [0]
 
+    if sys.platform == "win32":
+        _k32_cfg = ctypes.windll.kernel32
+        _k32_cfg.CreateFileW.argtypes = [
+            wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
+            ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE,
+        ]
+        _k32_cfg.CreateFileW.restype = wintypes.HANDLE
+        _k32_cfg.CloseHandle.argtypes = [wintypes.HANDLE]
+        _k32_cfg.CloseHandle.restype = wintypes.BOOL
+        _k32_cfg.SetupComm.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD]
+        _k32_cfg.SetupComm.restype = wintypes.BOOL
+        _k32_cfg.SetCommTimeouts.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+        _k32_cfg.SetCommTimeouts.restype = wintypes.BOOL
+        _k32_cfg.EscapeCommFunction.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        _k32_cfg.EscapeCommFunction.restype = wintypes.BOOL
+        _k32_cfg.ReadFile.argtypes = [
+            wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD,
+            ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p,
+        ]
+        _k32_cfg.ReadFile.restype = wintypes.BOOL
+
     def find_esp_usb_port() -> str | None:
         if args.usb_port.lower() == "off":
             return None
@@ -2963,6 +3008,15 @@ def main() -> None:
                 time.sleep(0.005)
     except KeyboardInterrupt:
         print("\nStopped.")
+    except Exception as exc:
+        import traceback
+        tb = traceback.format_exc()
+        print(f"\n[HalaCompanion] Fatal error: {exc}\n{tb}")
+        try:
+            log_dir = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
+            (log_dir / "hala_crash.log").write_text(f"{time.strftime('%Y-%m-%d %H:%M:%S')}\n{tb}\n", encoding="utf-8")
+        except Exception:
+            pass
     finally:
         stop_event.set()
         if httpd is not None:
