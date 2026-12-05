@@ -2605,13 +2605,14 @@ def main() -> None:
             return args.esp_ip
         if discovered_ip[0]:
             return discovered_ip[0]
-        ip = discover_esp_ip((args.ctrl_port, args.port))
+        ip = discover_esp_ip((args.port,))
         if ip:
             discovered_ip[0] = ip
             print(f"Auto-discovered Hala ESP32 at {ip}")
         return ip
 
     usb_active = threading.Event()
+    usb_epoch = [0]
 
     def find_esp_usb_port() -> str | None:
         if args.usb_port.lower() == "off":
@@ -2705,6 +2706,7 @@ def main() -> None:
                 # DTR=1, RTS=0 (avoid ESP32 reset)
                 k32.EscapeCommFunction(handle, 5)  # SETDTR
                 k32.EscapeCommFunction(handle, 4)  # CLRRTS
+                usb_epoch[0] += 1
                 usb_active.set()
                 print(f"Audio connected via 12 Mbps Native USB ({port_name})!")
                 buf = bytearray()
@@ -2779,10 +2781,17 @@ def main() -> None:
             try:
                 sock.connect((esp_ip, args.ctrl_port))
                 sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE, 1)
+                if hasattr(socket, "SIO_KEEPALIVE_VALS"):
+                    sock.ioctl(socket.SIO_KEEPALIVE_VALS, (1, 3000, 1000))
                 sock.settimeout(0.5)
+                seen_usb_epoch = usb_epoch[0]
                 print(f"PC control connected to {esp_ip}:{args.ctrl_port}!")
                 buf = b""
                 while not stop_event.is_set():
+                    if usb_epoch[0] != seen_usb_epoch:
+                        print("ESP32 USB reconnected (device reset) — refreshing PC control socket...")
+                        break
                     try:
                         chunk = sock.recv(1024)
                     except socket.timeout:
