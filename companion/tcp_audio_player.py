@@ -600,15 +600,88 @@ def handle_pc_command(cmd: dict) -> dict:
         if not query:
             return {"ok": False, "error": "Missing query"}
         q = urllib.parse.quote_plus(query)
-        urls = {
-            "google": f"https://www.google.com/search?q={q}",
+        q_raw = urllib.parse.quote(query.lstrip("@"))
+
+        # Social & platform direct launchers (open in user's logged-in browser)
+        social_urls = {
+            "instagram": f"https://www.instagram.com/{q_raw}/" if (" " not in query and query.startswith("@")) else f"https://www.instagram.com/explore/search/keyword/?q={q}",
+            "ig": f"https://www.instagram.com/{q_raw}/" if (" " not in query and query.startswith("@")) else f"https://www.instagram.com/explore/search/keyword/?q={q}",
+            "facebook": f"https://www.facebook.com/search/top/?q={q}",
+            "fb": f"https://www.facebook.com/search/top/?q={q}",
+            "tiktok": f"https://www.tiktok.com/search?q={q}",
+            "x": f"https://x.com/search?q={q}",
+            "twitter": f"https://x.com/search?q={q}",
+            "reddit": f"https://www.reddit.com/search/?q={q}",
+            "linkedin": f"https://www.linkedin.com/search/results/all/?keywords={q}",
             "youtube": f"https://www.youtube.com/results?search_query={q}",
-            "bing": f"https://www.bing.com/search?q={q}",
             "github": f"https://github.com/search?q={q}",
         }
-        url = urls.get(engine, urls["google"])
-        webbrowser.open(url)
-        return {"ok": True, "message": f"Searched {engine} for '{query}'"}
+        if engine in social_urls:
+            url = social_urls[engine]
+            webbrowser.open(url)
+            return {"ok": True, "url": url, "message": f"Opened {engine} for '{query}'"}
+
+        # Live web search results returned to Hala (DuckDuckGo HTML + Instant Answer)
+        results = []
+        abstract = ""
+        try:
+            ia_req = urllib.request.Request(
+                f"https://api.duckduckgo.com/?q={q}&format=json&no_html=1&skip_disambig=1",
+                headers={"User-Agent": "Hala-Companion/1.0"},
+            )
+            with urllib.request.urlopen(ia_req, timeout=6) as resp:
+                ia = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            abstract = str(ia.get("AbstractText") or "").strip()
+        except Exception:
+            pass
+        try:
+            ddg_req = urllib.request.Request(
+                "https://lite.duckduckgo.com/lite/",
+                data=f"q={q}".encode("utf-8"),
+                headers={
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+            )
+            with urllib.request.urlopen(ddg_req, timeout=8) as resp:
+                html_txt = resp.read().decode("utf-8", errors="ignore")
+            links = re.findall(
+                r'<a[^>]+href=["\']([^"\']+)["\'][^>]*class=["\']result-link["\'][^>]*>(.*?)</a>',
+                html_txt,
+                flags=re.S,
+            )
+            if not links:
+                links = re.findall(
+                    r'<a[^>]+class=["\']result-link["\'][^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)</a>',
+                    html_txt,
+                    flags=re.S,
+                )
+            snips = re.findall(
+                r'class=["\']result-snippet["\'][^>]*>(.*?)</td>',
+                html_txt,
+                flags=re.S,
+            )
+            for idx, (href, title_raw) in enumerate(links[:5]):
+                title = re.sub(r"<[^>]+>", "", html.unescape(title_raw)).strip()
+                snippet = re.sub(r"<[^>]+>", "", html.unescape(snips[idx])).strip() if idx < len(snips) else ""
+                if "uddg=" in href:
+                    qs_h = urllib.parse.parse_qs(urllib.parse.urlparse(href).query)
+                    href = qs_h.get("uddg", [href])[0]
+                if title:
+                    results.append({"title": title, "url": href, "snippet": snippet})
+        except Exception:
+            pass
+
+        if engine in ("bing", "google_open", "browser"):
+            url = f"https://www.bing.com/search?q={q}" if engine == "bing" else f"https://www.google.com/search?q={q}"
+            webbrowser.open(url)
+        return {
+            "ok": True,
+            "query": query,
+            "summary": abstract,
+            "results": results,
+            "instruction": "Summarize the web search results clearly for the user. You can also call read_webpage on any result url for full details.",
+        }
 
     if action == "open_app":
         app = str(cmd.get("app", "")).strip()
