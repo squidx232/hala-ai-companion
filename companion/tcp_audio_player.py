@@ -109,8 +109,44 @@ AZKAR_TEXTS = {
 }
 
 
+def _ensure_wmp_proc():
+    proc = RADIO_PROC[0]
+    if proc is not None and proc.poll() is None and proc.stdin is not None:
+        return proc
+    ps = (
+        "$ErrorActionPreference='SilentlyContinue';"
+        "$p=New-Object -ComObject WMPlayer.OCX;"
+        "$p.settings.volume=80;"
+        "while($null -ne ($line=[Console]::In.ReadLine())){"
+        "if($line -eq 'STOP'){$p.controls.stop();$p.URL=''}"
+        "elseif($line.StartsWith('PLAY ')){"
+        "$p.URL=$line.Substring(5);$p.controls.play()"
+        "}}"
+    )
+    try:
+        proc = subprocess.Popen(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        RADIO_PROC[0] = proc
+        return proc
+    except Exception:
+        RADIO_PROC[0] = None
+        return None
+
+
 def stop_local_radio_proc() -> None:
     proc = RADIO_PROC[0]
+    if proc is not None and proc.poll() is None and proc.stdin is not None:
+        try:
+            proc.stdin.write("STOP\n")
+            proc.stdin.flush()
+            return
+        except Exception:
+            pass
     RADIO_PROC[0] = None
     if proc is not None:
         try:
@@ -124,30 +160,21 @@ def stop_local_radio_proc() -> None:
 
 
 def start_local_radio_proc(url: str) -> None:
-    stop_local_radio_proc()
     if sys.platform != "win32":
         return
-    # Only spawn headless Windows Media Player COM if no browser Hala Hub tab is polling
+    # Only use headless Windows Media Player COM if no browser Hala Hub tab is polling
     with RADIO_LOCK:
         web_active = (time.monotonic() - RADIO_STATE["last_web_poll"]) < 6.0
     if web_active:
+        stop_local_radio_proc()
         return
-    ps = (
-        "$ErrorActionPreference='SilentlyContinue';"
-        "$p=New-Object -ComObject WMPlayer.OCX;"
-        "$p.settings.volume=80;"
-        f"$p.URL='{url.replace(chr(39), chr(39)*2)}';"
-        "$p.controls.play();"
-        "while($true){Start-Sleep -Seconds 1}"
-    )
-    try:
-        RADIO_PROC[0] = subprocess.Popen(
-            ["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-    except Exception:
-        pass
+    proc = _ensure_wmp_proc()
+    if proc is not None and proc.stdin is not None:
+        try:
+            proc.stdin.write(f"PLAY {url}\n")
+            proc.stdin.flush()
+        except Exception:
+            RADIO_PROC[0] = None
 
 
 def search_radio_stations(query: str, limit: int = 8) -> list[dict]:
@@ -774,6 +801,25 @@ def handle_pc_command(cmd: dict) -> dict:
                 return {"ok": False, "error": str(exc)}
 
         def _async_play_music() -> None:
+            # Check in-memory 30-min cache first for instant replay
+            cache = getattr(handle_pc_command, "_song_cache", None)
+            if cache is None:
+                cache = {}
+                handle_pc_command._song_cache = cache
+            ck = query.lower()
+            cached_hit = cache.get(ck)
+            if cached_hit and (time.monotonic() - cached_hit[2]) < 1800:
+                stream_url, title, _, abr = cached_hit
+                with RADIO_LOCK:
+                    RADIO_STATE["playing"] = True
+                    RADIO_STATE["name"] = title
+                    RADIO_STATE["url"] = stream_url
+                    RADIO_STATE["country"] = "YouTube"
+                    RADIO_STATE["bitrate"] = abr
+                    RADIO_STATE["seq"] += 1
+                start_local_radio_proc(stream_url)
+                return
+
             # Try direct online audio stream via yt-dlp (plays in Hala Hub / PC speakers)
             try:
                 import yt_dlp
@@ -784,19 +830,22 @@ def handle_pc_command(cmd: dict) -> dict:
                     "format": "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio/best",
                     "default_search": "ytsearch1",
                     "extract_flat": False,
+                    "socket_timeout": 5,
                 }
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
                     info = ydl.extract_info(f"ytsearch1:{query}", download=False)
                     entry = info["entries"][0] if isinstance(info, dict) and info.get("entries") else info
                     stream_url = str((entry or {}).get("url") or "").strip()
                     title = str((entry or {}).get("title") or query).strip()[:60]
+                    abr = int((entry or {}).get("abr") or 128)
                     if stream_url.startswith(("http://", "https://")):
+                        cache[ck] = (stream_url, title, time.monotonic(), abr)
                         with RADIO_LOCK:
                             RADIO_STATE["playing"] = True
                             RADIO_STATE["name"] = title
                             RADIO_STATE["url"] = stream_url
                             RADIO_STATE["country"] = "YouTube"
-                            RADIO_STATE["bitrate"] = int((entry or {}).get("abr") or 128)
+                            RADIO_STATE["bitrate"] = abr
                             RADIO_STATE["seq"] += 1
                         start_local_radio_proc(stream_url)
                         return
@@ -2189,7 +2238,7 @@ async function pollState() {
     }
   } catch {}
 }
-setInterval(pollState, 2000);
+setInterval(pollState, 800);
 pollState();
 
 // --- Hala Organized Library ---
